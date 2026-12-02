@@ -4,7 +4,10 @@
 // mapping, and click handling. Background calls one function: notify().
 //
 // Interface (1 public method):
-//   notify({ endpointName, newTickets, totalCount, endpointUrl, settings })
+//   notify({ endpointName, newTickets, totalCount, endpointUrl, clickUrl,
+//            tickets, settings })
+// The notification is a `list` of the newest tickets when the poller supplied
+// any, and the legacy count-only `basic` otherwise.
 //
 // Internal:
 //   playSound()         — creates offscreen document, sends beep message
@@ -14,7 +17,7 @@
 import Logger from './logger.js';
 import { getSession, setSession } from './storage-service.js';
 import { playAudio } from './offscreen-document.js';
-
+import { formatTicket } from './ticket-fields.js';
 // Last-resort click target, used only when a notification has no mapped URL at
 // all. Provider-specific fallbacks arrive via notify()'s providerFallbackUrl,
 // which each adapter supplies through fallbackDashboardUrl().
@@ -160,10 +163,21 @@ export function init() {
  * @param {string} [opts.providerFallbackUrl] — click fallback for this provider
  * @param {object} opts.settings
  */
-export async function notify({ endpointId, endpointName, newTickets, totalCount, endpointUrl, providerLabel = 'Zendesk', providerFallbackUrl, settings }) {
+export async function notify({
+  endpointId,
+  endpointName,
+  newTickets,
+  totalCount,
+  endpointUrl,
+  clickUrl,
+  tickets = [],
+  providerLabel = 'Zendesk',
+  providerFallbackUrl,
+  settings
+}) {
   Logger.info(`New tickets detected: ${newTickets} new tickets in ${endpointName}`);
 
-  // Play sound notification
+  // One sound per notification, however many tickets it names.
   if (settings && settings.soundEnabled) {
     await playSound(settings);
   }
@@ -171,23 +185,27 @@ export async function notify({ endpointId, endpointName, newTickets, totalCount,
   // Show browser notification
   if (settings && settings.notificationEnabled) {
     const notificationId = `ticket-notification-${endpointId}-${Date.now()}`;
-    const notificationOptions = {
-      type: 'basic',
-      iconUrl: 'icons/icon48.png',
-      title: `New ${providerLabel} Tickets: ${endpointName}`,
-      message: `${newTickets} new ticket(s)\nTotal: ${totalCount} tickets`,
-      priority: 2
-    };
+    const listed = Array.isArray(tickets) ? tickets : [];
+    const notificationOptions = buildNotificationOptions({
+      providerLabel,
+      endpointName,
+      newTickets,
+      totalCount,
+      tickets: listed,
+      fields: settings.notificationFields
+    });
 
     // Persist notification → URL mapping in session storage
     const notifMap = await getNotificationMap();
     notifMap.set(notificationId, {
-      url: endpointUrl,
+      // The newest named ticket when there is one; the search URL otherwise.
+      url: clickUrl || endpointUrl,
       fallback: providerFallbackUrl
     });
     await saveNotificationMap(notifMap);
 
-    // Persist notification in history for the popup queue
+    // Persist notification in history for the popup queue, tickets included so
+    // the queue can offer a per-ticket click (a Chrome click is single-target).
     const history = await getHistory();
     history.push({
       id: notificationId,
@@ -195,6 +213,7 @@ export async function notify({ endpointId, endpointName, newTickets, totalCount,
       newTickets,
       totalCount,
       endpointUrl,
+      tickets: listed,
       timestamp: Date.now(),
       acknowledged: false
     });
@@ -204,4 +223,41 @@ export async function notify({ endpointId, endpointName, newTickets, totalCount,
 
     await chrome.notifications.create(notificationId, notificationOptions);
   }
+}
+
+/**
+ * The Chrome notification payload.
+ *
+ * With tickets to name, the notification is a `list` whose rows render the
+ * user's selected fields in fixed order, plus the total count. Without any, it
+ * falls back to the legacy count-only `basic` notification and a search-URL
+ * click: the count is the primary signal and must survive a response that
+ * carries no usable results (ADR-0003).
+ *
+ * @returns {object} chrome.notifications.NotificationOptions
+ */
+function buildNotificationOptions({ providerLabel, endpointName, newTickets, totalCount, tickets, fields }) {
+  const title = `New ${providerLabel} Tickets: ${endpointName}`;
+
+  if (tickets.length === 0) {
+    return {
+      type: 'basic',
+      iconUrl: 'icons/icon48.png',
+      title,
+      message: `${newTickets} new ticket(s)\nTotal: ${totalCount} tickets`,
+      priority: 2
+    };
+  }
+
+  return {
+    type: 'list',
+    iconUrl: 'icons/icon48.png',
+    title,
+    message: `${newTickets} new ticket(s) · Total: ${totalCount} tickets`,
+    items: tickets.map((ticket) => ({
+      title: formatTicket(ticket, fields) || 'Ticket',
+      message: ''
+    })),
+    priority: 2
+  };
 }

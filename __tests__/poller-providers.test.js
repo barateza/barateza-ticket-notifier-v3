@@ -151,7 +151,7 @@ describe('poller multi-provider', () => {
         await checkEndpoint(ZEN_MONITOR, SETTINGS);
 
         const [url, opts] = global.fetch.mock.calls[0];
-        expect(url).toBe(ZEN_MONITOR.url);
+        expect(url).toBe(`${ZEN_MONITOR.url}&per_page=5`);
         expect(opts.headers.Cookie).toContain('_zendesk_shared_session=abc');
         expect(opts.headers.Authorization).toBeUndefined();
         // first poll seeds the baseline — no notification
@@ -170,5 +170,44 @@ describe('poller multi-provider', () => {
             expect.objectContaining({ title: 'New Zendesk Tickets: Zendesk Queue' })
         );
         expect(session.endpointCounts).toEqual([[1, 6]]);
+    });
+
+    test('a count increase with results names the newest tickets and opens the newest one', async () => {
+        session.endpointCounts = [[1, 4]];
+        mockFetchOk({
+            count: 6,
+            results: [
+                { id: 10, subject: 'Oldest', status: 'new', created_at: '2026-08-01T10:00:00Z' },
+                { id: 12, subject: 'Newest', status: 'open', created_at: '2026-08-03T10:00:00Z' },
+                { id: 11, subject: 'Middle', status: 'new', created_at: '2026-08-02T10:00:00Z' }
+            ]
+        });
+
+        await checkEndpoint(ZEN_MONITOR, SETTINGS);
+
+        const [, options] = chrome.notifications.create.mock.calls[0];
+        expect(options.type).toBe('list');
+        expect(options.items.map((item) => item.title))
+            .toEqual(['#12 · Newest', '#11 · Middle', '#10 · Oldest']);
+        expect(options.message).toContain('Total: 6 tickets');
+
+        // Clicking the Chrome notification opens the newest listed ticket.
+        const [, mapped] = session.notificationEndpointMap[0];
+        expect(mapped.url).toBe('https://cpanel.zendesk.com/agent/tickets/12');
+    });
+
+    test('a count increase without usable results falls back to the count notification', async () => {
+        session.endpointCounts = [[1, 4]];
+        mockFetchOk({ count: 6, results: [] });
+
+        await checkEndpoint(ZEN_MONITOR, SETTINGS);
+
+        const [, options] = chrome.notifications.create.mock.calls[0];
+        expect(options.type).toBe('basic');
+        expect(options.message).toContain('2 new ticket(s)');
+
+        // No ticket to open: the click falls back to the search URL.
+        const [, mapped] = session.notificationEndpointMap[0];
+        expect(mapped.url).toBe(ZEN_MONITOR.url);
     });
 });

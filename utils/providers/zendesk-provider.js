@@ -6,8 +6,15 @@
 // poller) — this module is a pure extraction.
 // ───────────────────────────────────────────────────────────────────────────────
 
+import { newestFirst } from './ticket-results.js';
+
 const ZENDESK_PLACEHOLDER_URL =
   'https://your-domain.zendesk.com/api/v2/search.json?query=type:ticket+status:new';
+
+// Capping the payload keeps the search response small: the notification only
+// needs the newest few tickets, not the whole result set (ADR-0003).
+const PER_PAGE_PARAM = 'per_page';
+const PER_PAGE_RESULTS = 5;
 
 export const zendeskProvider = {
   id: 'zendesk',
@@ -74,9 +81,52 @@ export const zendeskProvider = {
     return url;
   },
 
-  /** The stored URL is the polling URL. */
+  /**
+   * The polling URL: the stored search URL with `per_page=5` appended when it
+   * does not already pin a page size. Appending to the string keeps the user's
+   * query exactly as pasted (URL serialisation would re-encode it).
+   */
   buildApiUrl(url) {
-    return url;
+    try {
+      const parsed = new URL(url);
+      if (parsed.searchParams.has(PER_PAGE_PARAM)) return url;
+      return `${url}${parsed.search ? '&' : '?'}${PER_PAGE_PARAM}=${PER_PAGE_RESULTS}`;
+    } catch {
+      return url;
+    }
+  },
+
+  /**
+   * The newest few tickets in a search response, newest `created_at` first.
+   * The count delta cannot be attributed to specific tickets, so sorting by
+   * creation time is the approximation ADR-0003 accepted. Results without an
+   * id are unusable for a click target and are dropped.
+   *
+   * @param {object} data — Zendesk search response
+   * @returns {Array<{id: *, subject: string, priority: string, status: string, createdAt: string}>}
+   */
+  parseTickets(data) {
+    const results = Array.isArray(data?.results) ? data.results : [];
+    const tickets = results
+      .filter((result) => result && result.id !== undefined && result.id !== null)
+      .map((result) => ({
+        id: result.id,
+        subject: typeof result.subject === 'string' ? result.subject : '',
+        priority: typeof result.priority === 'string' ? result.priority : '',
+        status: typeof result.status === 'string' ? result.status : '',
+        createdAt: result.created_at || ''
+      }));
+    return newestFirst(tickets);
+  },
+
+  /** Agent page for one ticket on the monitor's host. */
+  ticketUrl(endpointUrl, ticketId) {
+    try {
+      const { protocol, host } = new URL(endpointUrl);
+      return `${protocol}//${host}/agent/tickets/${encodeURIComponent(ticketId)}`;
+    } catch {
+      return null;
+    }
   },
 
   /** Zendesk Search API responses carry the count in `count`. */

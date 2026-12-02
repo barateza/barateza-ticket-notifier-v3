@@ -110,6 +110,85 @@ describe('NotificationManager', () => {
         });
     });
 
+    describe('ticket list notifications', () => {
+        const tickets = [
+            { id: 12, subject: 'Newest', priority: 'urgent', status: 'open', createdAt: '2026-08-03T10:00:00Z' },
+            { id: 11, subject: 'Middle', priority: 'normal', status: 'new', createdAt: '2026-08-02T10:00:00Z' }
+        ];
+
+        const listOpts = {
+            ...baseOpts,
+            tickets,
+            clickUrl: 'https://cpanel.zendesk.com/agent/tickets/12'
+        };
+
+        test('renders a list notification with the selected fields in fixed order', async () => {
+            await notificationManager.notify({
+                ...listOpts,
+                settings: {
+                    soundEnabled: false,
+                    notificationEnabled: true,
+                    // Deliberately out of order: rendering always follows ID, Subject, Priority, Status.
+                    notificationFields: ['status', 'id']
+                }
+            });
+
+            const [, options] = chrome.notifications.create.mock.calls[0];
+            expect(options.type).toBe('list');
+            expect(options.items.map((item) => item.title))
+                .toEqual(['#12 · open', '#11 · new']);
+            expect(options.message).toContain('Total: 10 tickets');
+        });
+
+        test('defaults to ID and Subject when no fields are configured', async () => {
+            await notificationManager.notify(listOpts);
+
+            const [, options] = chrome.notifications.create.mock.calls[0];
+            expect(options.items[0].title).toBe('#12 · Newest');
+        });
+
+        test('falls back to the legacy count-only notification without tickets', async () => {
+            await notificationManager.notify({ ...baseOpts, tickets: [] });
+
+            const [, options] = chrome.notifications.create.mock.calls[0];
+            expect(options.type).toBe('basic');
+            expect(options.items).toBeUndefined();
+            expect(options.message).toContain('3 new ticket(s)');
+        });
+
+        test('stores the ticket list with the queued notification', async () => {
+            await notificationManager.notify(listOpts);
+
+            expect(mockSessionStorage.notificationHistory[0].tickets).toEqual(tickets);
+        });
+
+        test('clicking the notification opens the newest listed ticket', async () => {
+            await notificationManager.notify(listOpts);
+            const [notificationId] = chrome.notifications.create.mock.calls[0];
+
+            notificationManager.init();
+            const listener = chrome.notifications.onClicked.addListener.mock.calls.at(-1)[0];
+            listener(notificationId);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(chrome.tabs.create).toHaveBeenCalledWith({
+                url: 'https://cpanel.zendesk.com/agent/tickets/12'
+            });
+        });
+
+        test('clicking a count-only notification opens the search URL', async () => {
+            await notificationManager.notify({ ...baseOpts, tickets: [] });
+            const [notificationId] = chrome.notifications.create.mock.calls[0];
+
+            notificationManager.init();
+            const listener = chrome.notifications.onClicked.addListener.mock.calls.at(-1)[0];
+            listener(notificationId);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(chrome.tabs.create).toHaveBeenCalledWith({ url: endpointUrl });
+        });
+    });
+
     describe('playSound (via notify with soundEnabled)', () => {
         test('creates an offscreen document if none exists', async () => {
             chrome.offscreen.hasDocument.mockResolvedValue(false);

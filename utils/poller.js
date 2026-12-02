@@ -173,6 +173,14 @@ export async function checkEndpoint(monitor, settings, retryCount = 0) {
 
     if (newCount > previousCount && previousCount >= 0) {
       const newTickets = newCount - previousCount;
+      const tickets = Array.isArray(outcome.tickets) ? outcome.tickets : [];
+      const newestTicket = tickets[0];
+      // Clicking a ticket notification opens the newest listed ticket; with no
+      // usable list it stays on the search URL — the count is the primary
+      // signal, the named tickets are enrichment (ADR-0003).
+      const newestTicketUrl = newestTicket && typeof provider.ticketUrl === 'function'
+        ? provider.ticketUrl(monitor.url, newestTicket.id)
+        : null;
 
       if (!(await snoozeService.isSnoozed())) {
         await notificationManager.notify({
@@ -181,6 +189,8 @@ export async function checkEndpoint(monitor, settings, retryCount = 0) {
           newTickets,
           totalCount: newCount,
           endpointUrl: monitor.url,
+          clickUrl: newestTicketUrl || monitor.url,
+          tickets,
           providerId: provider.id,
           providerLabel: provider.label,
           providerFallbackUrl: provider.fallbackDashboardUrl(monitor.url),
