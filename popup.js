@@ -41,6 +41,11 @@ import {
     reindexEndpointElements,
     updateProviderDetection
 } from './popup-endpoints.js';
+import {
+    loadWorkingHoursSection,
+    saveWorkingHours,
+    refreshScheduleBanner
+} from './popup-schedule.js';
 
 // Re-export sub-module functions for backward compatibility with tests
 export {
@@ -308,6 +313,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         await loadNotifications();
         await updateStatus();
         await updateSnoozeStatus();
+        await loadWorkingHoursSection();
         await loadJiraCredentials();
     } catch (error) {
         Logger.error('Error initializing popup:', error);
@@ -386,8 +392,24 @@ function setupEventListeners() {
     // Snooze management
     document.getElementById('closeSnoozeModal').addEventListener('click', hideSnoozeModal);
     document.getElementById('cancelSnooze').addEventListener('click', hideSnoozeModal);
-    document.getElementById('confirmSnooze').addEventListener('click', handleConfirmSnooze);
-    document.getElementById('cancelSnoozeBtn').addEventListener('click', handleCancelSnooze);
+    document.getElementById('confirmSnooze').addEventListener('click', async () => {
+        await handleConfirmSnooze();
+        // A snooze is a second reason for silence; the banner names both.
+        await refreshScheduleBanner();
+    });
+    document.getElementById('cancelSnoozeBtn').addEventListener('click', async () => {
+        await handleCancelSnooze();
+        await refreshScheduleBanner();
+    });
+
+    // Working hours — one change handler for the whole section (toggle, days,
+    // times, timezone): every control writes the same settings patch.
+    const workingHoursSection = document.getElementById('workingHoursSection');
+    if (workingHoursSection) {
+        workingHoursSection.addEventListener('change', () => {
+            saveWorkingHours();
+        });
+    }
 
     // Close modal when clicking outside
     document.getElementById('addEndpointModal').addEventListener('click', (e) => {

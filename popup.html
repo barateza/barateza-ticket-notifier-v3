@@ -20,6 +20,9 @@
         </div>
     </div>
 
+    <!-- Working-hours status: read-only, explains why the extension is quiet -->
+    <div id="scheduleBanner" class="schedule-banner hidden" aria-live="polite"></div>
+
     <div class="controls">
         <button id="refreshBtn" class="btn btn-primary">
             <span class="btn-icon">🔄</span>
@@ -124,6 +127,40 @@
             </div>
             <div class="hint">Shown in each notification list, in this order. Requester name is not offered — search results carry only its id.</div>
         </div>
+    </div>
+
+    <div class="section" id="workingHoursSection">
+        <h3>Working Hours</h3>
+        <div class="setting">
+            <label>
+                <input type="checkbox" id="workingHoursEnabled">
+                Pause outside working hours
+            </label>
+        </div>
+        <div class="setting">
+            <span class="setting-label">Days:</span>
+            <div class="day-checks" id="workingDays" role="group" aria-label="Working days">
+                <label class="field-check"><input type="checkbox" class="working-day" value="mon"> Mon</label>
+                <label class="field-check"><input type="checkbox" class="working-day" value="tue"> Tue</label>
+                <label class="field-check"><input type="checkbox" class="working-day" value="wed"> Wed</label>
+                <label class="field-check"><input type="checkbox" class="working-day" value="thu"> Thu</label>
+                <label class="field-check"><input type="checkbox" class="working-day" value="fri"> Fri</label>
+                <label class="field-check"><input type="checkbox" class="working-day" value="sat"> Sat</label>
+                <label class="field-check"><input type="checkbox" class="working-day" value="sun"> Sun</label>
+            </div>
+        </div>
+        <div class="setting working-window">
+            <label for="workingHoursStart">From</label>
+            <input type="time" id="workingHoursStart" value="09:00">
+            <label for="workingHoursEnd">To</label>
+            <input type="time" id="workingHoursEnd" value="18:00">
+        </div>
+        <div class="setting">
+            <label for="timezoneOverride">Timezone:</label>
+            <select id="timezoneOverride"></select>
+        </div>
+        <div class="hint" id="workingHoursHint">Select at least one day to activate</div>
+        <div class="hint">One window per day; an end before the start crosses midnight.</div>
     </div>
 
     <div class="section">
