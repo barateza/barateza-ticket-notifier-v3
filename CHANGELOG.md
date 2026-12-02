@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [Unreleased]
+
+### Fixed
+- **All 14 open Dependabot alerts resolved** — every hit was a dev-only transitive dependency, so the extension runtime itself is unchanged (the shipped bundle has no dependencies beyond the Chrome APIs). Dependabot IDs in brackets:
+  - `brace-expansion` 1.1.12 → 1.1.21 [#28, #49] and 2.0.2 → 2.1.7 [#33, #47], `brace-expansion` 5.0.4 → 5.0.12 [#26, #45] — exponential/quadratic expansion DoS (CVE-2026-13149, high; CVE-2026-102277, medium), reached through `minimatch` in jest/eslint.
+  - `js-yaml` 4.2.0 → 4.3.2 [#27, #37, #42] — three quadratic CPU consumption advisories in merge-key/`!!omap` handling (high), reached through `eslint@10`. The existing override that pinned `js-yaml` to 4.2.0 was the reason these stayed open.
+  - `ws` 8.19.0 → 8.23.1 [#23] — memory exhaustion DoS from tiny fragments (CVE-2026-48779, high), reached through `jsdom`. 8.23.1 also clears a later advisory (GHSA-37g9-w4hg-h9qr) that 8.21.0, the version Dependabot asked for, still carries.
+  - `browserslist` 4.28.1/4.28.2 → 4.28.7 [#40] — prototype write via untrusted custom stats (CVE-2026-73088, high).
+  - `baseline-browser-mapping` 2.9.19/2.10.37 → 2.11.0 [#41] — process termination on invalid input (CVE-2026-45819, medium).
+  - `@humanfs/node` 0.16.7 → 0.16.8 [#38] — recursive copy follows symlinks out of the source tree (medium), reached through `eslint@10`.
+  - `@babel/core` 7.29.0 → 7.29.7 [#24] — arbitrary file read via `sourceMappingURL` comment (CVE-2026-49356, low). Two peer-resolved copies existed before; there is now one.
+- `cross-spawn` 7.0.6 → 7.1.2 — command injection on Windows when spawning batch files (CVE-2026-59870 family, critical, GHSA-ghv9-86vm-4v8m). Not in the Dependabot list when this was written; fixed here because it is a patch bump in a package already being touched and `pnpm audit` flags it as critical.
+- Fixes come from `pnpm-workspace.yaml` overrides (the pnpm v11 native config format this repo already uses) plus a lockfile re-resolution. `pnpm install --frozen-lockfile`, `pnpm lint` and the 333-test suite pass; `pnpm audit` is down to two moderate advisories in jest's `glob`/`minimatch` (both need a major bump and are tracked separately).
 
 ## [3.7.0] - 2026-09-11
 
