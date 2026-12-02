@@ -114,6 +114,16 @@
                 <option value="15">15 minutes</option>
             </select>
         </div>
+        <div class="setting">
+            <label class="setting-label">Notification fields:</label>
+            <div class="field-checks" id="notificationFields" role="group" aria-label="Ticket fields shown in notifications">
+                <label class="field-check"><input type="checkbox" value="id" class="notification-field"> ID</label>
+                <label class="field-check"><input type="checkbox" value="subject" class="notification-field"> Subject</label>
+                <label class="field-check"><input type="checkbox" value="priority" class="notification-field"> Priority</label>
+                <label class="field-check"><input type="checkbox" value="status" class="notification-field"> Status</label>
+            </div>
+            <div class="hint">Shown in each notification list, in this order. Requester name is not offered — search results carry only its id.</div>
+        </div>
     </div>
 
     <div class="section">
