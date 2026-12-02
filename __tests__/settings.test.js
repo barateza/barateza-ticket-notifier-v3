@@ -52,7 +52,11 @@ describe('Settings', () => {
                 debugMode: false,
                 customSoundEnabled: false,
                 customSoundUrl: '',
-                customSoundMp3: ''
+                customSoundMp3: '',
+                workingHoursEnabled: false,
+                workingHoursSchedule: {},
+                timezoneOverride: '',
+                notificationFields: ['id', 'subject']
             });
         });
 
@@ -60,6 +64,12 @@ describe('Settings', () => {
             expect(Object.isFrozen(DEFAULTS)).toBe(true);
             expect(() => { DEFAULTS.darkMode = true; }).toThrow();
             expect(DEFAULTS.darkMode).toBe(false);
+        });
+
+        test('freezes the nested defaults too, so they cannot be mutated in place', () => {
+            expect(Object.isFrozen(DEFAULTS.notificationFields)).toBe(true);
+            expect(Object.isFrozen(DEFAULTS.workingHoursSchedule)).toBe(true);
+            expect(() => { DEFAULTS.notificationFields.push('status'); }).toThrow();
         });
     });
 
@@ -85,6 +95,35 @@ describe('Settings', () => {
             expect(migrated.customSoundEnabled).toBe(false);
             expect(migrated.customSoundUrl).toBe('');
             expect(migrated.customSoundMp3).toBe('');
+        });
+
+        test('fills the working-hours and notification-field keys', () => {
+            const migrated = migrate({ checkInterval: 5 });
+
+            expect(migrated.workingHoursEnabled).toBe(false);
+            expect(migrated.workingHoursSchedule).toEqual({});
+            expect(migrated.timezoneOverride).toBe('');
+            expect(migrated.notificationFields).toEqual(['id', 'subject']);
+        });
+
+        test('hands out fresh nested defaults, not the frozen baseline', () => {
+            const first = migrate(null);
+            const second = migrate(null);
+
+            first.notificationFields.push('status');
+            first.workingHoursSchedule.mon = [{ start: '09:00', end: '18:00' }];
+
+            expect(second.notificationFields).toEqual(['id', 'subject']);
+            expect(second.workingHoursSchedule).toEqual({});
+            expect(DEFAULTS.notificationFields).toEqual(['id', 'subject']);
+            expect(DEFAULTS.workingHoursSchedule).toEqual({});
+        });
+
+        test('repairs corrupted nested values instead of propagating them', () => {
+            const migrated = migrate({ notificationFields: 'id', workingHoursSchedule: 'weekdays' });
+
+            expect(migrated.notificationFields).toEqual(['id', 'subject']);
+            expect(migrated.workingHoursSchedule).toEqual({});
         });
 
         test('preserves stored values, including falsy ones', () => {
@@ -245,6 +284,24 @@ describe('Settings', () => {
             expect(mockLocalStorage.settings.customSoundMp3).toBe('https://example.com/a.mp3');
         });
 
+        test('round-trips the working-hours and notification-field keys', async () => {
+            await patch({
+                workingHoursEnabled: true,
+                workingHoursSchedule: { mon: [{ start: '09:00', end: '18:00' }] },
+                timezoneOverride: 'America/Sao_Paulo',
+                notificationFields: ['id', 'status']
+            });
+
+            // A later save of an unrelated field must not clobber them.
+            await patch({ soundEnabled: false });
+
+            expect(mockLocalStorage.settings.workingHoursEnabled).toBe(true);
+            expect(mockLocalStorage.settings.workingHoursSchedule)
+                .toEqual({ mon: [{ start: '09:00', end: '18:00' }] });
+            expect(mockLocalStorage.settings.timezoneOverride).toBe('America/Sao_Paulo');
+            expect(mockLocalStorage.settings.notificationFields).toEqual(['id', 'status']);
+            expect(mockLocalStorage.settings.soundEnabled).toBe(false);
+        });
         test('rejects when the write fails', async () => {
             chrome.storage.local.set.mockImplementation((data, callback) => {
                 chrome.runtime.lastError = { message: 'QUOTA_BYTES quota exceeded' };
