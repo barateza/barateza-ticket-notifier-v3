@@ -43,6 +43,9 @@ A Chrome extension that monitors Zendesk ticket endpoints and notifies you with 
 - 📝 **Logger Utility** - Centralized logging with configurable debug mode
 - 🎛️ **Easy Management** - Simple popup interface for adding/removing endpoints
 - 🔊 **Custom Notification Sounds** - Use any sound effect from myinstants.com as your notification tone
+- 🕘 **Working Hours** - Opt-in schedule (days, one window per day, timezone with a manual override): outside it the extension stops polling and notifies you when it resumes
+- 🎫 **Ticket Detail** - Notifications name the newest tickets instead of only a number, and clicking one opens it; the popup queue offers a per-ticket click too
+- 🧾 **Configurable Fields** - Choose which of ID / Subject / Priority / Status each notification row shows
 
 ## Installation
 
@@ -106,6 +109,10 @@ You can backup or share your configured endpoints:
 - **Check Interval**: Set how often to check for new tickets (1-15 minutes)
 - **Dark Mode**: Toggle between light and dark theme
 - **Debug Mode**: Enable detailed console logging to troubleshoot issues
+- **Notification Fields**: Choose which of ID / Subject / Priority / Status each notification row shows (default ID + Subject)
+- **Working Hours**: Enable the schedule, pick the days, set one window (start/end) per day, and either follow the machine's timezone or override it. An end before the start crosses midnight. The header banner shows whether the schedule is active and when it resumes.
+
+The notification itself lists up to three of the newest matching tickets and opens the newest one when clicked; the popup's notification queue keeps the full list and opens whichever ticket you click there.
 
 ### Snooze Notifications
 

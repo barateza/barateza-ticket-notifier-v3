@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Working hours** (#30, #32, #33): an opt-in schedule of days with one window each, evaluated in the machine's timezone or a manual override — DST and midnight-crossing windows included. Outside the schedule the extension goes fully quiet: no polling, no provider traffic, no notifications, and a manual refresh is refused with the next resume time. The off→on transition re-baselines every monitor, so a night's backlog does not fire a notification storm; the badge simply shows the true count. The popup gains the settings section and a read-only status banner that also names an active snooze.
+- **Ticket detail in notifications** (#31, #34, #35): an increase now lists up to three of the newest matching tickets (Zendesk `results` sorted by `created_at`, with `per_page=5` appended to the polling URL) instead of only a number, and clicking the notification opens the newest ticket. The popup queue stores that list and opens whichever ticket you click. The fields each row shows — ID, Subject, Priority, Status — are configurable, defaulting to ID + Subject. A response with no usable results degrades to the count-only notification and a search-URL click.
+- **Data-driven settings defaults** (#29): the install migration merges a defaults map instead of a per-key chain, and the new working-hours and notification-field keys are inert until the features that consume them exist.
+
+### Fixed
+- The rate-limit alarm test asserted floating-point equality on a delay derived from two `Date.now()` reads, so it failed intermittently under load.
+- Test discovery no longer collects the copy of `__tests__` inside a nested harness worktree.
+
 ## [3.7.0] - 2026-09-11
 
 ### Added

@@ -1173,3 +1173,8 @@ body.dark-mode .working-window input[type="time"] {
     border-color: #4a4f63;
     color: #e6e6e6;
 }
+
+/* ─── Shared visibility toggle ────────────────────────────────────────────── */
+/* Scripts add/remove this class to hide components; a component's own display
+   rule must not beat it, so the toggle is authoritative. */
+.hidden { display: none !important; }
