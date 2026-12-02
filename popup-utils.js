@@ -98,6 +98,26 @@ function showMessage(message, type) {
         }
     }, 3000);
 }
+// ─── HTML Escaping ────────────────────────────────────────────────────────────
+
+const HTML_ESCAPES = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;'
+};
+
+/**
+ * Escape text for interpolation into innerHTML (monitor names, ticket subjects
+ * and URLs all come from the provider, not from us).
+ *
+ * @param {*} text
+ * @returns {string}
+ */
+export function escapeHtml(text) {
+    return String(text ?? '').replace(/[&<>"']/g, (character) => HTML_ESCAPES[character]);
+}
 
 // ─── Loading Overlay ──────────────────────────────────────────────────────────
 

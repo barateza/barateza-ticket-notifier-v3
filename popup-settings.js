@@ -10,7 +10,7 @@
 // ───────────────────────────────────────────────────────────────────────────────
 
 import Logger from './utils/logger.js';
-import { sendToSW, showError, showSuccess } from './popup-utils.js';
+import { sendToSW, showError, showSuccess, escapeHtml } from './popup-utils.js';
 import * as settingsStore from './utils/settings.js';
 import { setLocal } from './utils/storage-service.js';
 import { normaliseFields } from './utils/ticket-fields.js';
@@ -221,15 +221,4 @@ export async function saveJiraCredentials() {
         Logger.error('Failed to save Jira credentials:', error);
         showError('Failed to save Jira credentials');
     }
-}
-
-function escapeHtml(text) {
-    const map = {
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    };
-    return String(text).replace(/[&<>"']/g, (m) => map[m]);
 }
