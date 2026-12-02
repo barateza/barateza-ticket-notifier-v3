@@ -230,6 +230,10 @@ describe('Background – Unit Tests', () => {
 
             await expect(Background.checkEndpoint(endpoint, settings)).resolves.toBeUndefined();
             expect(global.fetch).toHaveBeenCalled();
+
+            // lastError is global state on the chrome mock: leaving it set makes
+            // every later storage write fail with a phantom quota error.
+            chrome.runtime.lastError = undefined;
         });
 
         test('pauses monitoring when Zendesk responds with HTTP 429 and Retry-After', async () => {
@@ -347,6 +351,26 @@ describe('Background – Unit Tests', () => {
             expect(await snoozeService.isSnoozed()).toBe(false);
         });
 
+        test('a snooze expiring during off-hours clears quietly', async () => {
+            mockLocalStorage.settings = {
+                ...mockLocalStorage.settings,
+                workingHoursEnabled: true,
+                workingHoursSchedule: {}, // enabled but no days → always off-hours
+                timezoneOverride: ''
+            };
+            global.fetch = jest.fn();
+
+            await snoozeService.setSnooze(60);
+
+            for (const listener of alarmListeners) {
+                await listener({ name: 'snoozeEnd' });
+            }
+
+            expect(await snoozeService.isSnoozed()).toBe(false);
+            expect(global.fetch).not.toHaveBeenCalled();
+            expect(chrome.notifications.create).not.toHaveBeenCalled();
+        });
+
         test('handles ticketCheck alarm by running handleAlarmTick', async () => {
             mockSessionStorage.endpointCounts = [[1, 5]];
             mockSessionStorage.isEnabled = true;
@@ -397,6 +421,40 @@ describe('Background – Unit Tests', () => {
             const response = await sendMessage('refreshNow');
             expect(response.success).toBe(false);
             expect(response.error).toContain('30 seconds');
+        });
+
+        test('refreshNow — refuses while outside working hours', async () => {
+            mockLocalStorage.settings = {
+                ...mockLocalStorage.settings,
+                workingHoursEnabled: true,
+                workingHoursSchedule: {},
+                timezoneOverride: ''
+            };
+            global.fetch = jest.fn();
+
+            const response = await sendMessage('refreshNow');
+
+            expect(response.success).toBe(false);
+            expect(response.outsideWorkingHours).toBe(true);
+            expect(response.error).toContain('Outside working hours');
+            expect(global.fetch).not.toHaveBeenCalled();
+        });
+
+        test('refreshNow — names the next resume when the schedule has windows', async () => {
+            const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-08-04T08:00:00Z'));
+            mockLocalStorage.settings = {
+                ...mockLocalStorage.settings,
+                workingHoursEnabled: true,
+                workingHoursSchedule: { tue: [{ start: '09:00', end: '18:00' }] },
+                timezoneOverride: 'UTC'
+            };
+            global.fetch = jest.fn();
+
+            const response = await sendMessage('refreshNow');
+            nowSpy.mockRestore();
+
+            expect(response.success).toBe(false);
+            expect(response.error).toBe('Outside working hours — resumes Tue 09:00');
         });
 
         test('toggleEnabled — enables/disables monitoring', async () => {

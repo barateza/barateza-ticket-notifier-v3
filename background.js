@@ -13,13 +13,16 @@ import { resolveSoundSource, SOUND_PAGE_PREFIX } from './utils/sound-source.js';
 import {
   startMonitoring,
   handleAlarmTick,
-  updateBadge
+  updateBadge,
+  runTick
 } from './utils/monitor.js';
 import {
   checkAllEndpoints,
   checkEndpoint,
   getAllMonitorErrors
 } from './utils/poller.js';
+import * as scheduleService from './utils/schedule-service.js';
+
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -105,6 +108,22 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 const router = new MessageRouter();
 
 router.register('refreshNow', async (request, sendResponse) => {
+  // Manual refresh is suppressed outside working hours: the schedule is the
+  // authority on whether this extension is allowed to touch the provider, and a
+  // deliberate manual poke is no exception (ADR-0001).
+  const { settings } = await getLocal(['settings']);
+  if (!scheduleService.isWithinSchedule(settings)) {
+    const resume = scheduleService.formatNextResume(settings);
+    sendResponse({
+      success: false,
+      outsideWorkingHours: true,
+      error: resume
+        ? `Outside working hours — resumes ${resume}`
+        : 'Outside working hours — select at least one day to activate'
+    });
+    return;
+  }
+
   const { lastCheckTime = 0 } = await getSession(['lastCheckTime']);
   const now = Date.now();
   if (now - lastCheckTime < MIN_REFRESH_INTERVAL) {
@@ -230,4 +249,4 @@ chrome.storage.onChanged.addListener((changes, area) => {
 Logger.info('Zendesk Ticket Monitor background script loaded');
 
 // ─── Re-exports for backward compatibility (tests) ────────────────────────────
-export { startMonitoring, handleAlarmTick, checkAllEndpoints, checkEndpoint, updateBadge };
+export { startMonitoring, handleAlarmTick, runTick, checkAllEndpoints, checkEndpoint, updateBadge };

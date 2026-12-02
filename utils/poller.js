@@ -43,6 +43,15 @@ async function getAllCounts() {
 
 export { getAllCounts };
 
+/**
+ * Forget every monitor's stored count so the next poll records silently.
+ * Called by the off→on working-hours transition: everything that accumulated
+ * while paused stays unread instead of firing a notification storm (ADR-0001).
+ */
+export async function resetAllCounts() {
+  await setSession({ endpointCounts: [] });
+}
+
 // ─── Monitor Error State (internal) ───────────────────────────────────────────
 //
 // Session-persisted per-monitor error lines surfaced in the popup.
