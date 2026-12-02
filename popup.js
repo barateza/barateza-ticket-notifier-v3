@@ -232,9 +232,11 @@ export async function handleRefreshNow() {
     btn.innerHTML = '<span class="btn-icon">⏳</span> Checking...';
     btn.disabled = true;
 
+    // No generic errorMessage: the service worker explains a refusal (off-hours
+    // with the next resume, or the 30-second throttle) and that text is the
+    // useful one to show.
     const response = await callSW('refreshNow', {}, {
-        successMessage: 'Manual refresh completed',
-        errorMessage: 'Refresh failed'
+        successMessage: 'Manual refresh completed'
     });
     if (response?.success) {
         await updateStatus();
