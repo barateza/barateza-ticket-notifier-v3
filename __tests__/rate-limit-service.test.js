@@ -125,10 +125,12 @@ describe('RateLimitService', () => {
             rateLimitService.record('zendesk', '30'); // 0.5 min
             rateLimitService.record('jira', '120');   // 2 min — later
 
-            expect(chrome.alarms.create).toHaveBeenLastCalledWith(
-                'rateLimitResume',
-                expect.objectContaining({ delayInMinutes: 0.5 })
-            );
+            // delayInMinutes is (soonestResume - Date.now()) / 60000, so it lands
+            // a few microseconds under 0.5 between the two Date.now() reads.
+            // Assert the interval, not floating-point equality.
+            const [, { delayInMinutes }] = chrome.alarms.create.mock.calls.at(-1);
+            expect(delayInMinutes).toBeGreaterThan(0.49);
+            expect(delayInMinutes).toBeLessThanOrEqual(0.5);
         });
     });
 });

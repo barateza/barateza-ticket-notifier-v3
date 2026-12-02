@@ -23,6 +23,7 @@
 // settings object written by a different extension version survives a round trip.
 
 import { getLocal, setLocal } from './storage-service.js';
+import { DEFAULT_TICKET_FIELDS } from './ticket-fields.js';
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
 
@@ -34,7 +35,11 @@ export const DEFAULTS = Object.freeze({
   debugMode: false,
   customSoundEnabled: false,  // use myinstants MP3 instead of beep
   customSoundUrl: '',         // myinstants.com page URL
-  customSoundMp3: ''          // resolved MP3 URL
+  customSoundMp3: '',         // resolved MP3 URL
+  workingHoursEnabled: false, // opt-in working-hours schedule
+  workingHoursSchedule: Object.freeze({}), // day key → [{ start: '09:00', end: '18:00' }]
+  timezoneOverride: '',       // '' = follow the machine's timezone
+  notificationFields: DEFAULT_TICKET_FIELDS // ticket fields notification rows show
 });
 
 const KEYS = Object.keys(DEFAULTS);
@@ -46,15 +51,47 @@ function isPlainObject(value) {
 // ─── Migration ────────────────────────────────────────────────────────────────
 
 /**
+ * A mutable copy of DEFAULTS.
+ *
+ * Nested values are copied rather than shared: DEFAULTS is frozen, so handing
+ * its array/object to a caller would make every settings object in the tab
+ * alias the same baseline (a push on one would throw — or, worse, leak into
+ * every other read).
+ *
+ * @returns {object}
+ */
+function freshDefaults() {
+  return {
+    ...DEFAULTS,
+    workingHoursSchedule: {},
+    notificationFields: [...DEFAULTS.notificationFields]
+  };
+}
+
+/**
  * Complete a stored settings object against DEFAULTS.
  * Pure — no storage access.
+ *
+ * The merge is data-driven: adding a key to DEFAULTS is the whole migration.
+ * Stored values always win; only missing keys are filled. Nested values are
+ * shape-checked first, because a corrupted value (a string where the schedule
+ * object belongs) must not crash the popup or the schedule evaluator.
  *
  * @param {object|null|undefined} stored
  * @returns {object} settings with every DEFAULTS key present
  */
 export function migrate(stored) {
-  if (!isPlainObject(stored)) return { ...DEFAULTS };
-  return { ...DEFAULTS, ...stored };
+  const base = freshDefaults();
+  if (!isPlainObject(stored)) return base;
+
+  const settings = { ...base, ...stored };
+  if (!isPlainObject(stored.workingHoursSchedule)) {
+    settings.workingHoursSchedule = base.workingHoursSchedule;
+  }
+  if (!Array.isArray(stored.notificationFields)) {
+    settings.notificationFields = base.notificationFields;
+  }
+  return settings;
 }
 
 /**

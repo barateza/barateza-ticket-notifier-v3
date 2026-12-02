@@ -107,5 +107,18 @@ describe('popup.js orchestration', () => {
 
       expect(btn.disabled).toBe(false);
     });
+
+    test('shows the service worker\'s refusal explanation verbatim', async () => {
+      chrome.runtime.sendMessage.mockResolvedValue({
+        success: false,
+        outsideWorkingHours: true,
+        error: 'Outside working hours — resumes Mon 09:00'
+      });
+
+      await popup.handleRefreshNow();
+
+      expect(document.querySelector('.error').textContent)
+        .toBe('Outside working hours — resumes Mon 09:00');
+    });
   });
 });

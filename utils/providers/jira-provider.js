@@ -7,9 +7,10 @@
 // See docs/jsm-support-spec.md §5–§6.
 // ───────────────────────────────────────────────────────────────────────────────
 
+import { newestFirst } from './ticket-results.js';
+
 const JIRA_PLACEHOLDER_URL =
   'https://your-site.atlassian.net/issues/?jql=project%20%3D%20SUPPORT%20AND%20status%20%3D%20Open';
-
 export const jiraProvider = {
   id: 'jira',
   label: 'Jira',
@@ -106,7 +107,38 @@ export const jiraProvider = {
     return { method: 'GET', headers };
   },
 
-  /** Notification-click fallback: the site's issues page. */
+  /**
+   * Issues carried by a search response, newest first. The approximate-count
+   * endpoint returns no issues, so this is normally empty and the notification
+   * falls back to the count-only format; a `issues` array is honoured when the
+   * adapter is pointed at a full search endpoint.
+   *
+   * @param {object} data — Jira search response
+   * @returns {Array<{id: string, subject: string, priority: string, status: string, createdAt: string}>}
+   */
+  parseTickets(data) {
+    const issues = Array.isArray(data?.issues) ? data.issues : [];
+    const tickets = issues
+      .filter((issue) => issue && (issue.key || issue.id !== undefined))
+      .map((issue) => ({
+        id: issue.key || issue.id,
+        subject: issue.fields?.summary || '',
+        priority: issue.fields?.priority?.name || '',
+        status: issue.fields?.status?.name || '',
+        createdAt: issue.fields?.created || ''
+      }));
+    return newestFirst(tickets);
+  },
+
+  /** Browse page for one issue on the monitor's host. */
+  ticketUrl(endpointUrl, ticketId) {
+    try {
+      const { protocol, host } = new URL(endpointUrl);
+      return `${protocol}//${host}/browse/${encodeURIComponent(ticketId)}`;
+    } catch {
+      return null;
+    }
+  },
   fallbackDashboardUrl(monitorUrl) {
     try {
       const urlObj = new URL(monitorUrl);

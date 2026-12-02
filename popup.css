@@ -1056,3 +1056,125 @@ body.dark-mode .close-btn:hover {
 }
 
 .jira-credentials-hint a { color: #667eea; }
+
+/* ─── Notification fields ─────────────────────────────────────────────────── */
+
+.setting-label {
+    display: block;
+    font-size: 13px;
+    color: #555;
+    margin-bottom: 4px;
+}
+
+.field-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+
+.field-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: #555;
+    cursor: pointer;
+}
+
+.field-check input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+    accent-color: #667eea;
+}
+
+body.dark-mode .setting-label,
+body.dark-mode .field-check {
+    color: #d0d7de;
+}
+
+/* ─── Queued notification tickets ─────────────────────────────────────────── */
+
+.notif-tickets {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 4px 0;
+}
+
+.notif-ticket {
+    text-align: left;
+    background: none;
+    border: none;
+    padding: 2px 0;
+    font-size: 11px;
+    color: #667eea;
+    cursor: pointer;
+    text-decoration: underline;
+    font-family: inherit;
+}
+
+.notif-ticket:hover { color: #4a5bd6; }
+
+body.dark-mode .notif-ticket { color: #9aa7ff; }
+
+/* ─── Working hours ───────────────────────────────────────────────────────── */
+
+.schedule-banner {
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.4;
+    background: #eef2ff;
+    color: #3d4a8f;
+    border-left: 3px solid #667eea;
+}
+
+.schedule-banner.is-outside {
+    background: #fff4e5;
+    color: #8a5300;
+    border-left-color: #f39c12;
+}
+
+.day-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+
+.working-window {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.working-window input[type="time"] {
+    width: auto;
+    padding: 4px 6px;
+    border: 1px solid #c9d2db;
+    border-radius: 5px;
+    font-family: inherit;
+    font-size: 12px;
+}
+
+body.dark-mode .schedule-banner {
+    background: #2a2f45;
+    color: #c7d0f5;
+}
+
+body.dark-mode .schedule-banner.is-outside {
+    background: #3a2f1f;
+    color: #ffd9a0;
+}
+
+body.dark-mode .working-window input[type="time"] {
+    background: #2a2d3e;
+    border-color: #4a4f63;
+    color: #e6e6e6;
+}
+
+/* ─── Shared visibility toggle ────────────────────────────────────────────── */
+/* Scripts add/remove this class to hide components; a component's own display
+   rule must not beat it, so the toggle is authoritative. */
+.hidden { display: none !important; }

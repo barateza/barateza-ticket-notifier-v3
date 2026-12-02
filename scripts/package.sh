@@ -27,6 +27,7 @@ FILES=(
     "popup.js"
     "popup.css"
     "popup-endpoints.js"
+    "popup-schedule.js"
     "popup-settings.js"
     "popup-snooze.js"
     "popup-updates.js"

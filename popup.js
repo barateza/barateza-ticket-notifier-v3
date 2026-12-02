@@ -8,7 +8,8 @@ import {
     callSW,
     hideLoading,
     showError,
-    showSuccess
+    showSuccess,
+    escapeHtml
 } from './popup-utils.js';
 import {
     showSnoozeModal,
@@ -20,6 +21,7 @@ import {
     stopSnoozeTimer
 } from './popup-snooze.js';
 import { loadSettings, saveSettings, loadJiraCredentials, saveJiraCredentials } from './popup-settings.js';
+import { formatTicket } from './utils/ticket-fields.js';
 import {
     checkForUpdates,
     isNewerVersion
@@ -39,9 +41,15 @@ import {
     reindexEndpointElements,
     updateProviderDetection
 } from './popup-endpoints.js';
+import {
+    loadWorkingHoursSection,
+    saveWorkingHours,
+    refreshScheduleBanner
+} from './popup-schedule.js';
 
 // Re-export sub-module functions for backward compatibility with tests
 export {
+    loadNotifications,
     showSnoozeModal,
     hideSnoozeModal,
     handleConfirmSnooze,
@@ -169,6 +177,9 @@ async function loadNotifications() {
         return;
     }
 
+    // The queue renders the same field selection as the notification itself.
+    const { notificationFields } = await settingsStore.load();
+
     badge.textContent = notifications.length;
     clearBtn.classList.remove('hidden');
     list.innerHTML = '';
@@ -177,14 +188,33 @@ async function loadNotifications() {
         const time = new Date(n.timestamp).toLocaleTimeString();
         const item = document.createElement('div');
         item.className = 'notification-item';
+
+        // The Chrome notification can only open its newest ticket; the queue is
+        // our own UI, so every listed ticket is a click target.
+        const ticketRows = (Array.isArray(n.tickets) ? n.tickets : [])
+            .map((ticket) => {
+                const label = escapeHtml(formatTicket(ticket, notificationFields) || 'Ticket');
+                const url = escapeHtml(ticket.url || n.endpointUrl);
+                return `<button type="button" class="notif-ticket" data-ticket-url="${url}">${label}</button>`;
+            })
+            .join('');
+
         item.innerHTML = `
             <div class="notif-info">
-                <div class="notif-endpoint">${n.endpointName}</div>
+                <div class="notif-endpoint">${escapeHtml(n.endpointName)}</div>
                 <div class="notif-detail">+${n.newTickets} new · ${n.totalCount} total</div>
+                ${ticketRows ? `<div class="notif-tickets">${ticketRows}</div>` : ''}
                 <div class="notif-time">${time}</div>
             </div>
-            <button class="notif-dismiss-btn" data-notif-id="${n.id}">Dismiss</button>
+            <button class="notif-dismiss-btn" data-notif-id="${escapeHtml(n.id)}">Dismiss</button>
         `;
+
+        item.querySelectorAll('.notif-ticket').forEach((button) => {
+            button.addEventListener('click', () => {
+                chrome.tabs.create({ url: button.dataset.ticketUrl });
+            });
+        });
+
         item.querySelector('.notif-dismiss-btn').addEventListener('click', async (e) => {
             const id = e.target.dataset.notifId;
             await sendToSW({ action: 'acknowledgeNotification', notificationId: id });
@@ -202,9 +232,11 @@ export async function handleRefreshNow() {
     btn.innerHTML = '<span class="btn-icon">⏳</span> Checking...';
     btn.disabled = true;
 
+    // No generic errorMessage: the service worker explains a refusal (off-hours
+    // with the next resume, or the 30-second throttle) and that text is the
+    // useful one to show.
     const response = await callSW('refreshNow', {}, {
-        successMessage: 'Manual refresh completed',
-        errorMessage: 'Refresh failed'
+        successMessage: 'Manual refresh completed'
     });
     if (response?.success) {
         await updateStatus();
@@ -283,6 +315,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         await loadNotifications();
         await updateStatus();
         await updateSnoozeStatus();
+        await loadWorkingHoursSection();
         await loadJiraCredentials();
     } catch (error) {
         Logger.error('Error initializing popup:', error);
@@ -361,8 +394,24 @@ function setupEventListeners() {
     // Snooze management
     document.getElementById('closeSnoozeModal').addEventListener('click', hideSnoozeModal);
     document.getElementById('cancelSnooze').addEventListener('click', hideSnoozeModal);
-    document.getElementById('confirmSnooze').addEventListener('click', handleConfirmSnooze);
-    document.getElementById('cancelSnoozeBtn').addEventListener('click', handleCancelSnooze);
+    document.getElementById('confirmSnooze').addEventListener('click', async () => {
+        await handleConfirmSnooze();
+        // A snooze is a second reason for silence; the banner names both.
+        await refreshScheduleBanner();
+    });
+    document.getElementById('cancelSnoozeBtn').addEventListener('click', async () => {
+        await handleCancelSnooze();
+        await refreshScheduleBanner();
+    });
+
+    // Working hours — one change handler for the whole section (toggle, days,
+    // times, timezone): every control writes the same settings patch.
+    const workingHoursSection = document.getElementById('workingHoursSection');
+    if (workingHoursSection) {
+        workingHoursSection.addEventListener('change', () => {
+            saveWorkingHours();
+        });
+    }
 
     // Close modal when clicking outside
     document.getElementById('addEndpointModal').addEventListener('click', (e) => {

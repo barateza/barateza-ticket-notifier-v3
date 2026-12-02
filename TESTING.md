@@ -4,7 +4,7 @@
 
 This document outlines the complete testing strategy and current status for the Zendesk Ticket Monitor Chrome Extension.
 
-**Current Status**: ✅ **159 Tests Passing** across 13 test files
+**Current Status**: ✅ **428 Tests Passing** across 26 test files
 
 ## Quick Start
 
@@ -28,27 +28,42 @@ pnpm test -- --verbose  # Verbose output
 ### Current Status
 
 ```
-Test Files:     13 passed, 13 total
-Tests:          159 passed, 159 total
-Time:           ~5.9 seconds
+Test Files:     26 passed, 26 total
+Tests:          428 passed, 428 total
+Time:           ~12 seconds
 ```
 
 ### Test Files Breakdown
 
 | Test File | Tests | Focus Area |
+| Test File | Tests | Focus Area |
 |-----------|-------|------------|
-| `__tests__/background.test.js` | 21 | Background service worker |
-| `__tests__/background-unit.test.js` | 14 | Background unit tests |
+| `__tests__/background.test.js` | 17 | Background service worker |
+| `__tests__/background-unit.test.js` | 41 | Background unit tests |
 | `__tests__/popup.test.js` | 27 | Popup UI state management |
-| `__tests__/popup-unit.test.js` | 6 | Popup unit tests |
-| `__tests__/integration.test.js` | 20 | Cross-module workflows |
-| `__tests__/cookie-service.test.js` | 5 | Cookie retrieval |
-| `__tests__/endpoint-import-export.test.js` | 35 | Import/export endpoints |
-| `__tests__/message-router.test.js` | 8 | Message routing |
-| `__tests__/notification-manager.test.js` | 13 | Notification lifecycle |
-| `__tests__/rate-limit-service.test.js` | 7 | Rate limiting |
-| `__tests__/snooze-service.test.js` | 14 | Snooze functionality |
-| `__tests__/offscreen.test.js` | 3 | Audio playback |
+| `__tests__/popup-unit.test.js` | 7 | Popup unit tests |
+| `__tests__/popup-orchestrator.test.js` | 7 | Popup orchestration |
+| `__tests__/popup-settings.test.js` | 7 | Settings section (notification fields) |
+| `__tests__/popup-schedule.test.js` | 15 | Working-hours section + banner |
+| `__tests__/popup-notifications.test.js` | 7 | Notification queue |
+| `__tests__/integration.test.js` | 21 | Cross-module workflows |
+| `__tests__/cookie-service.test.js` | 6 | Cookie retrieval |
+| `__tests__/endpoint-import-export.test.js` | 43 | Import/export endpoints |
+| `__tests__/endpoint-source.test.js` | 17 | Monitor reading (auth, timeout, tickets) |
+| `__tests__/message-router.test.js` | 5 | Message routing |
+| `__tests__/notification-manager.test.js` | 15 | Notification lifecycle, list rows, clicks |
+| `__tests__/rate-limit-service.test.js` | 14 | Rate limiting |
+| `__tests__/schedule-service.test.js` | 35 | Working-hours evaluator (DST, midnight) |
+| `__tests__/monitor-schedule.test.js` | 7 | Off-hours hard pause + baseline reset |
+| `__tests__/snooze-service.test.js` | 11 | Snooze functionality |
+| `__tests__/providers.test.js` | 35 | Provider adapters (URLs, counts, tickets) |
+| `__tests__/poller-providers.test.js` | 10 | Poller behaviour per provider |
+| `__tests__/storage-service.test.js` | 23 | Storage wrappers + monitor migration |
+| `__tests__/sound-source.test.js` | 11 | myinstants resolution |
+| `__tests__/offscreen.test.js` | 8 | Audio playback |
+| `__tests__/offscreen-document.test.js` | 7 | Offscreen singleton |
+| `__tests__/settings.test.js` | 27 | Settings defaults, migration, patch |
+| `__tests__/package-artifact.test.js` | 5 | Packaged artifact integrity |
 | `__tests__/e2e/*.spec.mjs` | 4 | E2E (Playwright) |
 
 ### Coverage by Module

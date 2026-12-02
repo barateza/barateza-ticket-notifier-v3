@@ -11,7 +11,7 @@
 //   readMonitor(monitor, provider) → outcome object; never rejects
 //
 // Outcome (check `ok` first):
-//   { ok: true,  count, hasCount }
+//   { ok: true,  count, hasCount, tickets }
 //   { ok: false, status, errorType, message, retryable, retryAfter?, httpStatus? }
 //
 // `status` is the semantic failure:
@@ -190,9 +190,24 @@ export async function readMonitor(monitor, provider) {
   // `count` is always a number so callers can compare and sum it; `hasCount`
   // reports whether the provider really sent one, which the popup's
   // Test connection distinguishes from a partial response.
+  // `count` is always a number so callers can compare and sum it; `hasCount`
+  // reports whether the provider really sent one, which the popup's
+  // Test connection distinguishes from a partial response. `tickets` is the
+  // optional enrichment the notification names (empty when the provider has
+  // none to offer); a malformed list must never cost the count.
+  let tickets = [];
+  try {
+    if (typeof provider.parseTickets === 'function') {
+      tickets = provider.parseTickets(data) || [];
+    }
+  } catch (error) {
+    Logger.error(`Could not parse tickets for ${monitor.name}:`, error);
+  }
+
   return {
     ok: true,
     count: Number(provider.parseCount(data)) || 0,
-    hasCount: hasExplicitCount(provider, data)
+    hasCount: hasExplicitCount(provider, data),
+    tickets: Array.isArray(tickets) ? tickets : []
   };
 }

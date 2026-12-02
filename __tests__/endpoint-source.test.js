@@ -71,14 +71,14 @@ describe('endpoint-source', () => {
         test('reads the count and reports that the API really sent one', async () => {
             const outcome = await readMonitor(ZENDESK_MONITOR, ZENDESK);
 
-            expect(outcome).toEqual({ ok: true, count: 7, hasCount: true });
+            expect(outcome).toEqual({ ok: true, count: 7, hasCount: true, tickets: [] });
         });
 
         test('sends the site cookies without an Authorization header', async () => {
             await readMonitor(ZENDESK_MONITOR, ZENDESK);
 
             const [url, options] = global.fetch.mock.calls[0];
-            expect(url).toBe(ZENDESK_MONITOR.url);
+            expect(url).toBe(`${ZENDESK_MONITOR.url}&per_page=5`);
             expect(options.headers.Cookie).toContain('_zendesk_shared_session=abc');
             expect(options.headers.Authorization).toBeUndefined();
         });
@@ -127,7 +127,7 @@ describe('endpoint-source', () => {
             expect(options.headers.Authorization).toBe('Basic ' + btoa('me@corp.com:tok'));
             expect(options.headers.Cookie).toBeUndefined();
             expect(chrome.cookies.getAll).not.toHaveBeenCalled();
-            expect(outcome).toEqual({ ok: true, count: 4, hasCount: true });
+            expect(outcome).toEqual({ ok: true, count: 4, hasCount: true, tickets: [] });
         });
 
         test('falls back to `total` when the response has no `count`', async () => {
@@ -135,7 +135,7 @@ describe('endpoint-source', () => {
 
             const outcome = await readMonitor(JIRA_MONITOR, JIRA);
 
-            expect(outcome).toEqual({ ok: true, count: 9, hasCount: true });
+            expect(outcome).toEqual({ ok: true, count: 9, hasCount: true, tickets: [] });
         });
 
         test('reports missingCredentials and never fetches without credentials', async () => {

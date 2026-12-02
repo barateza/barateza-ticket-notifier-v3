@@ -10,9 +10,10 @@
 // ───────────────────────────────────────────────────────────────────────────────
 
 import Logger from './utils/logger.js';
-import { sendToSW, showError, showSuccess } from './popup-utils.js';
+import { sendToSW, showError, showSuccess, escapeHtml } from './popup-utils.js';
 import * as settingsStore from './utils/settings.js';
 import { setLocal } from './utils/storage-service.js';
+import { normaliseFields } from './utils/ticket-fields.js';
 
 function applyDarkMode(enabled) {
     if (enabled) {
@@ -34,6 +35,9 @@ export async function loadSettings() {
         document.getElementById('checkInterval').value = settings.checkInterval || 1;
         document.getElementById('darkMode').checked = settings.darkMode === true;
         document.getElementById('debugMode').checked = settings.debugMode === true;
+
+        // Notification fields multi-select
+        renderNotificationFields(settings.notificationFields);
 
         // Custom sound settings
         const customEnabled = settings.customSoundEnabled === true;
@@ -58,7 +62,7 @@ export async function saveSettings() {
     try {
         // patch() preserves customSoundMp3 when customSoundUrl is unchanged and
         // clears it when the URL changed — that rule lives in the Settings module.
-        const settings = await settingsStore.patch({
+        const partial = {
             soundEnabled: document.getElementById('soundEnabled').checked,
             notificationEnabled: document.getElementById('notificationEnabled').checked,
             checkInterval: parseInt(document.getElementById('checkInterval').value),
@@ -66,7 +70,17 @@ export async function saveSettings() {
             debugMode: document.getElementById('debugMode').checked,
             customSoundEnabled: document.getElementById('customSoundEnabled').checked,
             customSoundUrl: document.getElementById('customSoundUrl').value
-        });
+        };
+
+        // The field controls only exist in the real popup, not in every test DOM;
+        // omit the key entirely rather than clobbering the stored selection.
+        const notificationFields = readNotificationFields();
+        if (notificationFields) partial.notificationFields = notificationFields;
+
+        const settings = await settingsStore.patch(partial);
+
+        // Repaint: an empty selection comes back as the default pair.
+        renderNotificationFields(settings.notificationFields);
 
         Logger.info('Settings saved:', settings);
 
@@ -105,7 +119,35 @@ export function updateCustomSoundStatus(settings) {
 }
 
 // ─── Jira Credentials ─────────────────────────────────────────────────────────
+// ─── Notification Fields ──────────────────────────────────────────────────────
 
+/** Paint the field checkboxes from a stored selection. */
+function renderNotificationFields(fields) {
+    const selected = normaliseFields(fields);
+    document.querySelectorAll('.notification-field').forEach((checkbox) => {
+        checkbox.checked = selected.includes(checkbox.value);
+    });
+}
+
+/**
+ * Read the selection back out of the DOM.
+ *
+ * Unchecking everything would render blank notification rows, so an empty
+ * selection falls back to the default pair — the same rule the renderer applies,
+ * kept here so the checkboxes always show what will be sent.
+ *
+ * @returns {string[]|null} null when the controls are not in this document
+ */
+function readNotificationFields() {
+    const checkboxes = [...document.querySelectorAll('.notification-field')];
+    if (checkboxes.length === 0) return null;
+    const selected = checkboxes
+        .filter((checkbox) => checkbox.checked)
+        .map((checkbox) => checkbox.value);
+    return normaliseFields(selected);
+}
+
+// ─── Jira Credentials ────────────────────────────────────────────────────────
 /**
  * Load Jira credentials into the settings section. Sites are auto-listed
  * from jira monitor hostnames (plus any manually entered sites).
@@ -179,15 +221,4 @@ export async function saveJiraCredentials() {
         Logger.error('Failed to save Jira credentials:', error);
         showError('Failed to save Jira credentials');
     }
-}
-
-function escapeHtml(text) {
-    const map = {
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    };
-    return String(text).replace(/[&<>"']/g, (m) => map[m]);
 }

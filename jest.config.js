@@ -14,6 +14,9 @@ module.exports = {
   coveragePathIgnorePatterns: ['/node_modules/'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testMatch: ['**/__tests__/**/*.test.js'],
+  // `.agents/` holds harness worktrees nested inside this checkout; their copies
+  // of __tests__ are separate checkouts, not part of this suite.
+  testPathIgnorePatterns: ['/node_modules/', '/.agents/'],
   transform: {
     '^.+\\.js$': 'babel-jest'
   },
